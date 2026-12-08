@@ -6,13 +6,14 @@ import {
   Search,
   MapPin,
   Calendar,
+  ChevronDown,
   Users,
   Wallet,
-  PlaneTakeoff,
-  Compass,
+  Plane,
+  Briefcase,
   Heart,
   Ship,
-  Sparkles,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { Destination } from "@/lib/types";
 import { trackEvent } from "@/lib/analytics";
@@ -22,12 +23,29 @@ interface HolidaySearchPanelProps {
 }
 
 const SEARCH_TABS = [
-  { id: "holidays", label: "Holiday Packages", icon: Compass },
+  { id: "holidays", label: "Holiday Packages", icon: Briefcase },
   { id: "group", label: "Group Tours", icon: Users },
   { id: "honeymoon", label: "Honeymoon", icon: Heart },
   { id: "cruises", label: "Cruises", icon: Ship },
-  { id: "custom", label: "Customised Trips", icon: Sparkles },
+  { id: "custom", label: "Customised Trips", icon: SlidersHorizontal },
 ] as const;
+
+const FIELD_LABEL = "block text-[14px] font-bold text-[#08233F] mb-1.5";
+const FIELD = "jt-input !h-[50px] !pl-10 !pr-6 !text-[14px] appearance-none truncate";
+const FIELD_ICON = "w-5 h-5 text-[#0A74BA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none";
+const FIELD_CHEVRON = "w-4 h-4 text-[#08233F] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none";
+
+/** The next 18 months as { value: "2027-01", label: "January 2027" }. */
+function upcomingMonths() {
+  const now = new Date();
+  return Array.from({ length: 18 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    return {
+      value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleDateString("en-IN", { month: "long", year: "numeric" }),
+    };
+  });
+}
 
 export default function HolidaySearchPanel({ destinations }: HolidaySearchPanelProps) {
   const router = useRouter();
@@ -39,10 +57,16 @@ export default function HolidaySearchPanel({ destinations }: HolidaySearchPanelP
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [budget, setBudget] = useState("");
+  const [travellersOpen, setTravellersOpen] = useState(false);
 
   const filteredDests = destinations.filter((d) =>
     `${d.name} ${d.country}`.toLowerCase().includes(destQuery.trim().toLowerCase())
   );
+
+  // Short enough for the field; the popover shows the adult/child split.
+  const travellersSummary = children
+    ? `${adults + children} Travellers`
+    : `${adults} ${adults === 1 ? "Adult" : "Adults"}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,9 +119,8 @@ export default function HolidaySearchPanel({ destinations }: HolidaySearchPanelP
   };
 
   return (
-    <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-[0_24px_60px_-15px_rgba(16,51,84,0.18)] p-5 sm:p-7">
-      {/* Architectural Tab Bar */}
-      <div className="flex overflow-x-auto no-scrollbar gap-2 pb-4 mb-5 border-b border-[#E2E8F0]">
+    <div className="bg-white rounded-2xl shadow-[0_18px_50px_-12px_rgba(8,35,63,0.25)] px-4 py-4 sm:px-7 sm:py-5">
+      <div className="flex overflow-x-auto no-scrollbar gap-1 lg:gap-5 pb-3 mb-4 border-b border-[#E2E8F0]">
         {SEARCH_TABS.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -105,29 +128,30 @@ export default function HolidaySearchPanel({ destinations }: HolidaySearchPanelP
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                active
-                  ? "bg-[#103354] text-white shadow-sm"
-                  : "bg-[#F5F8FC] text-[#475569] hover:text-[#102A43] hover:bg-[#E2E8F0]/60"
+              aria-pressed={active}
+              className={`inline-flex items-center gap-2.5 h-11 px-4 lg:px-5 rounded-lg text-[15px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                active ? "bg-[#05294B] text-white" : "text-[#08233F] hover:bg-[#F1F5F9]"
               }`}
             >
-              <tab.icon className={`w-4 h-4 ${active ? "text-[#F4B544]" : "text-[#167BB8]"}`} />
+              <tab.icon className={`w-5 h-5 ${active ? "text-[#F4B544]" : "text-[#0A74BA]"}`} />
               {tab.label}
             </button>
           );
         })}
       </div>
 
-      {/* Unified Search Inputs */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
-        <div className="lg:col-span-3 relative">
-          <label className="block text-[13px] font-semibold uppercase tracking-wide text-[#64748B] mb-1.5">
-            Where to?
-          </label>
+      <form
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.05fr_1fr_1.15fr_1.1fr_1.2fr_auto] gap-3.5 items-end"
+      >
+        <div className="relative">
+          <label htmlFor="search-destination" className={FIELD_LABEL}>Destination</label>
           <div className="relative">
-            <MapPin className="w-4 h-4 text-[#167BB8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <MapPin className={FIELD_ICON} />
             <input
+              id="search-destination"
               type="text"
+              autoComplete="off"
               value={destQuery}
               onFocus={() => setShowSuggestions(true)}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
@@ -135,8 +159,8 @@ export default function HolidaySearchPanel({ destinations }: HolidaySearchPanelP
                 setDestQuery(e.target.value);
                 setShowSuggestions(true);
               }}
-              placeholder="Vietnam, Thailand, Dubai..."
-              className="jt-input !pl-10"
+              placeholder="Where to?"
+              className="jt-input !h-[50px] !pl-10 !pr-3 !text-[14px]"
             />
           </div>
           {showSuggestions && filteredDests.length > 0 && (
@@ -159,100 +183,103 @@ export default function HolidaySearchPanel({ destinations }: HolidaySearchPanelP
           )}
         </div>
 
-        <div className="lg:col-span-2">
-          <label className="block text-[13px] font-semibold uppercase tracking-wide text-[#64748B] mb-1.5">
-            Departing From
-          </label>
+        <div>
+          <label htmlFor="search-city" className={FIELD_LABEL}>Departure City</label>
           <div className="relative">
-            <PlaneTakeoff className="w-4 h-4 text-[#167BB8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              value={departureCity}
-              onChange={(e) => setDepartureCity(e.target.value)}
-              className="jt-input !pl-10"
-            >
-              <option value="Bengaluru">Bengaluru</option>
-              <option value="Mumbai">Mumbai</option>
-              <option value="Delhi">Delhi</option>
-              <option value="Chennai">Chennai</option>
-              <option value="Hyderabad">Hyderabad</option>
-              <option value="Kochi">Kochi</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="lg:col-span-2">
-          <label className="block text-[13px] font-semibold uppercase tracking-wide text-[#64748B] mb-1.5">
-            Travel Month
-          </label>
-          <div className="relative">
-            <Calendar className="w-4 h-4 text-[#167BB8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="month"
-              value={travelMonth}
-              onChange={(e) => setTravelMonth(e.target.value)}
-              className="jt-input !pl-10"
-            />
-          </div>
-        </div>
-
-        <div className="lg:col-span-2">
-          <label className="block text-[13px] font-semibold uppercase tracking-wide text-[#64748B] mb-1.5">
-            Travellers
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="relative">
-              <Users className="w-3.5 h-3.5 text-[#167BB8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
-                aria-label="Adults"
-                value={adults}
-                onChange={(e) => setAdults(Number(e.target.value))}
-                className="jt-input !pl-8 !pr-2 !text-sm"
-              >
-                {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
-                  <option key={n} value={n}>{n} Adt</option>
-                ))}
-              </select>
-            </div>
-            <select
-              aria-label="Children"
-              value={children}
-              onChange={(e) => setChildren(Number(e.target.value))}
-              className="jt-input !px-2.5 !text-sm"
-            >
-              {[0, 1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>{n} Chd</option>
+            <Plane className={FIELD_ICON} />
+            <select id="search-city" value={departureCity} onChange={(e) => setDepartureCity(e.target.value)} className={FIELD}>
+              {["Bengaluru", "Mumbai", "Delhi", "Chennai", "Hyderabad", "Kochi"].map((city) => (
+                <option key={city} value={city}>{city}</option>
               ))}
             </select>
+            <ChevronDown className={FIELD_CHEVRON} />
           </div>
         </div>
 
-        <div className="lg:col-span-1">
-          <label className="block text-[13px] font-semibold uppercase tracking-wide text-[#64748B] mb-1.5">
-            Budget
-          </label>
+        <div>
+          <label htmlFor="search-month" className={FIELD_LABEL}>Travel Month</label>
           <div className="relative">
-            <Wallet className="w-4 h-4 text-[#167BB8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none hidden xl:block" />
-            <select
-              aria-label="Budget"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              className="jt-input !px-2.5 xl:!pl-9 !text-sm"
-            >
-              <option value="">Any</option>
-              <option value="60000">≤ ₹60k</option>
-              <option value="100000">≤ ₹1L</option>
-              <option value="150000">≤ ₹1.5L</option>
-              <option value="500000">≤ ₹5L</option>
+            <Calendar className={FIELD_ICON} />
+            <select id="search-month" value={travelMonth} onChange={(e) => setTravelMonth(e.target.value)} className={FIELD}>
+              <option value="">Select month</option>
+              {upcomingMonths().map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
             </select>
+            <ChevronDown className={FIELD_CHEVRON} />
           </div>
         </div>
 
-        <div className="lg:col-span-2">
-          <button type="submit" className="jt-btn-primary w-full !h-[52px]">
-            <Search className="w-4 h-4" />
-            Search Holidays
-          </button>
+        <div
+          className="relative"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setTravellersOpen(false);
+          }}
+          onBlur={(e) => {
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setTravellersOpen(false);
+          }}
+        >
+          <span className={FIELD_LABEL}>Travellers</span>
+          <div className="relative">
+            <Users className={FIELD_ICON} />
+            <button
+              type="button"
+              onClick={() => setTravellersOpen((o) => !o)}
+              aria-expanded={travellersOpen}
+              aria-label={`Travellers: ${adults} adults, ${children} children`}
+              className={`${FIELD} text-left cursor-pointer`}
+            >
+              {travellersSummary}
+            </button>
+            <ChevronDown className={FIELD_CHEVRON} />
+          </div>
+          {travellersOpen && (
+            <div className="absolute left-0 top-full mt-1.5 w-60 bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-40 p-3 space-y-3">
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold text-[#102A43]">
+                Adults
+                <select value={adults} onChange={(e) => setAdults(Number(e.target.value))} className="jt-input !h-10 !w-24 !text-sm">
+                  {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold text-[#102A43]">
+                Children
+                <select value={children} onChange={(e) => setChildren(Number(e.target.value))} className="jt-input !h-10 !w-24 !text-sm">
+                  {[0, 1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={() => setTravellersOpen(false)} className="jt-btn-primary w-full !h-10 text-sm">
+                Done
+              </button>
+            </div>
+          )}
         </div>
+
+        <div>
+          <label htmlFor="search-budget" className={FIELD_LABEL}>Budget</label>
+          <div className="relative">
+            <Wallet className={FIELD_ICON} />
+            <select id="search-budget" value={budget} onChange={(e) => setBudget(e.target.value)} className={FIELD}>
+              <option value="">Any budget</option>
+              <option value="60000">Up to ₹60,000</option>
+              <option value="100000">Up to ₹1,00,000</option>
+              <option value="150000">Up to ₹1,50,000</option>
+              <option value="500000">Up to ₹5,00,000</option>
+            </select>
+            <ChevronDown className={FIELD_CHEVRON} />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          className="inline-flex items-center justify-center gap-2 h-[50px] px-5 rounded-lg bg-[#0A74BA] text-white font-bold whitespace-nowrap hover:bg-[#05294B] transition-colors cursor-pointer"
+        >
+          <Search className="w-5 h-5" />
+          Search Holidays
+        </button>
       </form>
     </div>
   );

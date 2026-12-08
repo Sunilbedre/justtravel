@@ -3,18 +3,18 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  ChevronDown,
-  Menu,
-  X,
-  Phone,
-  Mail,
-  MessageCircle,
-  User,
-  Search,
-  Briefcase,
   ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  Mail,
   MapPin,
-  Sparkles,
+  Menu,
+  MessageCircle,
+  Phone,
+  Plane,
+  Search,
+  User,
+  X,
 } from "lucide-react";
 import type { Destination } from "@/lib/types";
 import { trackEvent } from "@/lib/analytics";
@@ -35,10 +35,74 @@ const DEFAULT_MEGA_DESTINATIONS = [
   { name: "Maldives", slug: "maldives", cities: "Malé • Private Overwater Villas", image: "/media/destinations/maldives.webp", price: null },
 ];
 
+const HOLIDAY_LINKS = [
+  ["All Holiday Packages", "/holidays"],
+  ["Customised International Holidays", "/customised-international-holiday-packages"],
+  ["Family Holidays", "/experiences/family-adventures"],
+  ["Luxury Staycations", "/experiences/luxury-staycations"],
+  ["Beach Holidays", "/experiences/beach-holidays"],
+  ["Adventure & Experiential Travel", "/experiences/adventure-experiential-travel"],
+];
+
+const MORE_LINKS = [
+  ["All Travel Services", "/services"],
+  ["Visa Assistance", "/services/visa-assistance"],
+  ["Flights & Transfers", "/services/flights-transfers"],
+  ["Travel Insurance", "/services/travel-insurance"],
+  ["24/7 Concierge", "/services/24-7-concierge"],
+  ["Travel Inspiration & Guides", "/guides"],
+  ["About Us & Why Just Travel", "/about-us"],
+];
+
+type MenuName = "holidays" | "destinations" | "more" | "search";
+
+const NAV_ITEM = "inline-flex items-center gap-1 h-full whitespace-nowrap hover:text-[#0A74BA] transition-colors cursor-pointer";
+const TOP_ITEM = "inline-flex items-center gap-2 whitespace-nowrap hover:text-[#F4B544] transition-colors";
+const TOP_RULE = "w-px h-4 bg-white/25";
+
+function WhatsAppGlyph() {
+  return (
+    <span className="relative inline-flex items-center justify-center" aria-hidden="true">
+      <MessageCircle className="w-[18px] h-[18px]" />
+      <Phone className="absolute w-2 h-2" fill="currentColor" />
+    </span>
+  );
+}
+
+function DropdownList({ links, onPick, align }: { links: string[][]; onPick: () => void; align: "left" | "right" }) {
+  return (
+    <div className={`absolute top-full w-72 bg-white border border-[#E2E8F0] rounded-b-xl shadow-xl py-2 z-50 ${align === "left" ? "left-0" : "right-0"}`}>
+      {links.map(([label, href]) => (
+        <Link key={href} href={href} onClick={onPick} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#0A74BA]">
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export default function SiteHeader({ destinations }: SiteHeaderProps) {
-  const [megaOpen, setMegaOpen] = useState(false);
-  const [servicesOpen, setServicesOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const closeMenu = () => setOpenMenu(null);
+
+  // Opens on hover or keyboard focus, closes when the pointer or focus leaves, or on Escape.
+  const menuProps = (name: MenuName) => ({
+    onMouseEnter: () => setOpenMenu(name),
+    onMouseLeave: closeMenu,
+    onFocus: () => setOpenMenu(name),
+    onBlur: (e: React.FocusEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeMenu();
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Escape") closeMenu();
+    },
+  });
+
+  const chevron = (name: MenuName) => (
+    <ChevronDown className={`w-4 h-4 transition-transform ${openMenu === name ? "rotate-180 text-[#0A74BA]" : ""}`} />
+  );
 
   const megaItems =
     destinations && destinations.length > 0
@@ -52,99 +116,89 @@ export default function SiteHeader({ destinations }: SiteHeaderProps) {
       : DEFAULT_MEGA_DESTINATIONS;
 
   return (
-    <header className="sticky top-0 z-50 bg-white/98 backdrop-blur-sm border-b border-[#E2E8F0]">
+    // No backdrop-filter or transform here: either one traps the fixed mobile drawer inside the header.
+    <header className="sticky top-0 z-50 bg-white border-b border-[#E2E8F0]">
       {/* Top Utility Bar */}
-      <div className="bg-[#103354] text-white text-[13px] py-2 hidden md:block">
-        <div className="jt-container flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <span className="inline-flex items-center gap-1.5 font-medium text-white/90">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F4B544]" />
-              Travel expert assistance
+      <div className="bg-[#05294B] text-white text-[13.5px] font-medium hidden md:block">
+        <div className="jt-container h-10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 xl:gap-5">
+            <span className="hidden lg:inline-flex items-center gap-2 whitespace-nowrap">
+              <Plane className="w-4 h-4" fill="currentColor" />
+              Travel Expert Assistance
             </span>
-            <a
-              href="tel:+919606082001"
-              onClick={() => trackEvent("phone_click", { location: "header_utility" })}
-              className="inline-flex items-center gap-1.5 text-white/90 hover:text-[#F4B544] transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-[#F4B544]" />
+            <span className={`hidden lg:block ${TOP_RULE}`} />
+            <a href="tel:+919606082001" onClick={() => trackEvent("phone_click", { location: "header_utility" })} className={TOP_ITEM}>
+              <Phone className="w-4 h-4" fill="currentColor" />
               +91 96060 82001
             </a>
-            <a
-              href="mailto:info@just-travel.in"
-              className="inline-flex items-center gap-1.5 text-white/90 hover:text-[#F4B544] transition-colors"
-            >
-              <Mail className="w-3.5 h-3.5 text-[#F4B544]" />
-              info@just-travel.in
-            </a>
-          </div>
-          <div className="flex items-center gap-6">
+            <span className={TOP_RULE} />
             <a
               href={whatsappLink("Hi Just Travel, I would like assistance planning a holiday.")}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent("whatsapp_click", { location: "header_utility" })}
-              className="inline-flex items-center gap-1.5 text-[#F4B544] font-semibold hover:underline"
+              aria-label="WhatsApp +91 96060 75001"
+              className={TOP_ITEM}
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              WhatsApp Expert
+              <WhatsAppGlyph />
+              +91 96060 75001
             </a>
-            <Link
-              href="/account"
-              className="inline-flex items-center gap-1.5 text-white/95 hover:text-[#F4B544] transition-colors font-medium"
-            >
-              <Briefcase className="w-3.5 h-3.5" />
+            <span className={`hidden lg:block ${TOP_RULE}`} />
+            <a href="mailto:info@just-travel.in" className={`!hidden lg:!inline-flex ${TOP_ITEM}`}>
+              <Mail className="w-4 h-4" />
+              info@just-travel.in
+            </a>
+          </div>
+          <div className="flex items-center gap-3 xl:gap-5">
+            <Link href="/account" className={TOP_ITEM}>
+              <CalendarDays className="w-4 h-4" />
               My Bookings
+            </Link>
+            <span className={TOP_RULE} />
+            <Link href="/account" className={TOP_ITEM}>
+              <User className="w-4 h-4" fill="currentColor" />
+              Login
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Main Sticky Header (~80px) */}
-      <div className="jt-container h-[76px] lg:h-[82px] flex items-center justify-between gap-4">
+      {/* Main Header */}
+      <div className="jt-container h-[76px] xl:h-[84px] flex items-center justify-between gap-3">
         <Link href="/" className="shrink-0 flex items-center" aria-label="Just Travel Home">
           <img
             src="/media/brand/logo.png"
             alt="Just Travel — Explore Experience Cherish"
-            width={187}
-            height={40}
-            className="h-9 lg:h-10 w-auto object-contain"
+            width={196}
+            height={42}
+            className="h-9 xl:h-[42px] w-auto object-contain"
           />
         </Link>
+        <span className="hidden xl:block w-px h-9 bg-[#CBD5E1] 2xl:mx-2" />
 
         {/* Desktop Navigation */}
-        <nav className="hidden lg:flex items-center gap-7 text-[15px] font-semibold text-[#102A43]" aria-label="Main Navigation">
-          <Link href="/holidays" className="hover:text-[#167BB8] transition-colors whitespace-nowrap">
-            Holidays
-          </Link>
+        <nav className="hidden xl:flex flex-1 self-stretch items-center justify-center gap-[18px] 2xl:gap-6 text-[14.5px] 2xl:text-[15px] font-bold text-[#052F55]" aria-label="Main Navigation">
+          <div className="relative h-full" {...menuProps("holidays")}>
+            <Link href="/holidays" onClick={closeMenu} className={NAV_ITEM} aria-expanded={openMenu === "holidays"}>
+              Holidays {chevron("holidays")}
+            </Link>
+            {openMenu === "holidays" && <DropdownList links={HOLIDAY_LINKS} onPick={closeMenu} align="left" />}
+          </div>
 
-          <div
-            className="relative"
-            onMouseEnter={() => setMegaOpen(true)}
-            onMouseLeave={() => setMegaOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => setMegaOpen((o) => !o)}
-              className="inline-flex items-center gap-1 hover:text-[#167BB8] transition-colors py-6 whitespace-nowrap cursor-pointer"
-              aria-expanded={megaOpen}
-            >
-              Destinations
-              <ChevronDown className={`w-4 h-4 transition-transform ${megaOpen ? "rotate-180 text-[#167BB8]" : ""}`} />
-            </button>
-
-            {megaOpen && (
-              <div className="fixed left-0 right-0 top-[117px] bg-white border-b border-t border-[#E2E8F0] shadow-2xl py-8 z-50">
+          {/* Not "relative": the destinations panel spans the full width of the header. */}
+          <div className="h-full" {...menuProps("destinations")}>
+            <Link href="/destinations" onClick={closeMenu} className={NAV_ITEM} aria-expanded={openMenu === "destinations"}>
+              Destinations {chevron("destinations")}
+            </Link>
+            {openMenu === "destinations" && (
+              <div className="absolute left-0 right-0 top-full bg-white border-b border-t border-[#E2E8F0] shadow-2xl py-8 z-50 font-normal">
                 <div className="jt-container">
                   <div className="flex items-center justify-between mb-6">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#167BB8]">Explore by Country & City</p>
                       <h3 className="text-xl font-bold text-[#102A43]">Curated Holiday Destinations</h3>
                     </div>
-                    <Link
-                      href="/destinations"
-                      onClick={() => setMegaOpen(false)}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#167BB8] hover:underline"
-                    >
+                    <Link href="/destinations" onClick={closeMenu} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#167BB8] hover:underline">
                       Explore All Destinations <ArrowRight className="w-4 h-4" />
                     </Link>
                   </div>
@@ -153,18 +207,12 @@ export default function SiteHeader({ destinations }: SiteHeaderProps) {
                       <Link
                         key={item.slug}
                         href={`/destinations/${item.slug}`}
-                        onClick={() => setMegaOpen(false)}
+                        onClick={closeMenu}
                         className="group flex items-center gap-3.5 p-3 rounded-xl border border-[#E2E8F0] hover:border-[#167BB8] hover:bg-[#F5F8FC] transition-all"
                       >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="w-16 h-16 rounded-lg object-cover shrink-0 group-hover:scale-105 transition-transform"
-                        />
+                        <img src={item.image} alt={item.name} className="w-16 h-16 rounded-lg object-cover shrink-0 group-hover:scale-105 transition-transform" />
                         <div className="min-w-0">
-                          <div className="font-bold text-[#102A43] group-hover:text-[#167BB8] text-[15px]">
-                            {item.name}
-                          </div>
+                          <div className="font-bold text-[#102A43] group-hover:text-[#167BB8] text-[15px]">{item.name}</div>
                           <div className="text-xs text-[#64748B] line-clamp-1 mt-0.5">{item.cities}</div>
                           <div className="text-xs font-semibold text-[#167BB8] mt-1">
                             {item.price ? `From ${formatINR(item.price)}` : "Customised Escapes"}
@@ -178,69 +226,61 @@ export default function SiteHeader({ destinations }: SiteHeaderProps) {
             )}
           </div>
 
-          <Link href="/group-tours" className="hover:text-[#167BB8] transition-colors whitespace-nowrap">
-            Group Tours
-          </Link>
-          <Link href="/holidays?holiday_type=honeymoon" className="hover:text-[#167BB8] transition-colors whitespace-nowrap">
-            Honeymoon
-          </Link>
-          <Link href="/services/cruise-holidays" className="hover:text-[#167BB8] transition-colors whitespace-nowrap">
-            Cruises
-          </Link>
-          <Link href="/corporate-travel" className="hover:text-[#167BB8] transition-colors whitespace-nowrap">
-            Corporate Travel
-          </Link>
+          <Link href="/group-tours" className={NAV_ITEM}>Group Tours</Link>
+          <Link href="/holidays?holiday_type=honeymoon" className={NAV_ITEM}>Honeymoon</Link>
+          <Link href="/services/cruise-holidays" className={NAV_ITEM}>Cruises</Link>
+          <Link href="/corporate-travel" className={NAV_ITEM}>Corporate</Link>
 
-          <div
-            className="relative"
-            onMouseEnter={() => setServicesOpen(true)}
-            onMouseLeave={() => setServicesOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => setServicesOpen((o) => !o)}
-              className="inline-flex items-center gap-1 hover:text-[#167BB8] transition-colors py-6 whitespace-nowrap cursor-pointer"
-            >
-              More Services
-              <ChevronDown className={`w-4 h-4 transition-transform ${servicesOpen ? "rotate-180 text-[#167BB8]" : ""}`} />
+          <div className="relative h-full" {...menuProps("more")}>
+            <button type="button" onClick={() => setOpenMenu("more")} className={NAV_ITEM} aria-expanded={openMenu === "more"}>
+              More {chevron("more")}
             </button>
-            {servicesOpen && (
-              <div className="absolute right-0 top-full w-64 bg-white border border-[#E2E8F0] rounded-xl shadow-xl py-2 z-50">
-                <Link href="/services" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">All Travel Services</Link>
-                <Link href="/services/visa-assistance" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">Visa Assistance</Link>
-                <Link href="/services/flights-transfers" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">Flights & Transfers</Link>
-                <Link href="/services/travel-insurance" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">Travel Insurance</Link>
-                <Link href="/services/24-7-concierge" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">24/7 Concierge</Link>
-                <Link href="/guides" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">Travel Inspiration & Guides</Link>
-                <Link href="/about-us" onClick={() => setServicesOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-[#F5F8FC] hover:text-[#167BB8]">About Us & Why Just Travel</Link>
-              </div>
-            )}
+            {openMenu === "more" && <DropdownList links={MORE_LINKS} onPick={closeMenu} align="right" />}
           </div>
         </nav>
 
         {/* Desktop Right Actions */}
-        <div className="hidden lg:flex items-center gap-3 shrink-0">
-          <Link
-            href="/account"
-            className="w-11 h-11 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#102A43] hover:border-[#167BB8] hover:text-[#167BB8] hover:bg-[#F5F8FC] transition-colors"
-            title="Customer Account & My Bookings"
-            aria-label="Customer Login"
+        <div className="hidden xl:flex items-center self-stretch gap-3 shrink-0">
+          <span className="w-px h-9 bg-[#CBD5E1] 2xl:mr-2" />
+          <div
+            className="relative h-full flex items-center"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeMenu();
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeMenu();
+            }}
           >
-            <User className="w-5 h-5" />
-          </Link>
-          <Link href="/plan-my-trip" className="jt-btn-primary whitespace-nowrap">
-            <Sparkles className="w-4 h-4 text-[#F4B544]" />
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === "search" ? null : "search"))}
+              aria-label="Search Holidays"
+              aria-expanded={openMenu === "search"}
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-[#052F55] hover:bg-[#F5F8FC] hover:text-[#0A74BA] cursor-pointer"
+            >
+              <Search className="w-6 h-6" />
+            </button>
+            {openMenu === "search" && (
+              // A plain GET form: a full page load, so the results page always reads the new keyword.
+              <form action="/holidays" method="get" className="absolute right-0 top-full w-80 flex gap-2 p-3 bg-white border border-[#E2E8F0] rounded-b-xl shadow-xl z-50">
+                <input name="q" autoFocus required placeholder="Search destination or city" aria-label="Search holidays" className="jt-input !h-11 text-sm" />
+                <button type="submit" className="jt-btn-primary !h-11 !px-4 text-sm">Search</button>
+              </form>
+            )}
+          </div>
+          <Link
+            href="/plan-my-trip"
+            className="inline-flex items-center gap-2 h-12 px-4 2xl:px-5 rounded-lg bg-[#0A74BA] text-white text-[15px] font-bold whitespace-nowrap hover:bg-[#05294B] transition-colors"
+          >
+            <CalendarDays className="w-5 h-5" />
             Plan My Trip
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         {/* Mobile Quick Actions */}
-        <div className="flex lg:hidden items-center gap-2">
-          <Link
-            href="/holidays"
-            aria-label="Search Holidays"
-            className="w-10 h-10 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#102A43]"
-          >
+        <div className="flex xl:hidden items-center gap-2">
+          <Link href="/holidays" aria-label="Search Holidays" className="w-10 h-10 rounded-lg border border-[#E2E8F0] flex items-center justify-center text-[#102A43]">
             <Search className="w-5 h-5" />
           </Link>
           <a
@@ -265,7 +305,7 @@ export default function SiteHeader({ destinations }: SiteHeaderProps) {
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col overflow-y-auto lg:hidden">
+        <div className="fixed inset-0 z-50 bg-white flex flex-col overflow-y-auto xl:hidden">
           <div className="flex items-center justify-between px-4 h-[76px] border-b border-[#E2E8F0]">
             <img src="/media/brand/logo.png" alt="Just Travel" className="h-9 w-auto" />
             <button

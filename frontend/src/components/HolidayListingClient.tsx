@@ -129,6 +129,13 @@ export default function HolidayListingClient({
   if (filters.q) activeChips.push({ label: `Search: ${filters.q}`, clear: () => updateFilter({ q: "" }) });
   if (filters.destination) activeChips.push({ label: `Destination: ${filters.destination}`, clear: () => updateFilter({ destination: "" }) });
   if (filters.departure_city) activeChips.push({ label: `From: ${filters.departure_city}`, clear: () => updateFilter({ departure_city: "" }) });
+  if (filters.travel_month) {
+    const month = new Date(`${filters.travel_month}-01T00:00:00`);
+    activeChips.push({
+      label: `Month: ${Number.isNaN(month.getTime()) ? filters.travel_month : month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}`,
+      clear: () => updateFilter({ travel_month: "" }),
+    });
+  }
   if (filters.holiday_type) activeChips.push({ label: `Type: ${filters.holiday_type}`, clear: () => updateFilter({ holiday_type: "" }) });
   if (filters.experience) activeChips.push({ label: `Experience: ${filters.experience}`, clear: () => updateFilter({ experience: "" }) });
   if (filters.price_max) activeChips.push({ label: `Max ₹${Number(filters.price_max).toLocaleString("en-IN")}`, clear: () => updateFilter({ price_max: "" }) });
@@ -345,15 +352,15 @@ export default function HolidayListingClient({
           >
             <SlidersHorizontal className="w-4 h-4" /> Filters
           </button>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-select" className="text-sm font-semibold text-[#475569] whitespace-nowrap">
+          <div className="flex flex-1 md:flex-none items-center gap-2 min-w-0">
+            <label htmlFor="sort-select" className="sr-only sm:not-sr-only text-sm font-semibold text-[#475569] whitespace-nowrap">
               Sort by:
             </label>
             <select
               id="sort-select"
               value={filters.sort}
               onChange={(e) => updateFilter({ sort: e.target.value })}
-              className="jt-input !h-11 !w-52 text-sm"
+              className="jt-input !h-11 !w-full sm:!w-52 text-sm"
             >
               <option value="recommended">Recommended</option>
               <option value="price_asc">Price: Low to High</option>
@@ -385,7 +392,7 @@ export default function HolidayListingClient({
 
       {/* Main Split Layout */}
       <div className="flex gap-8 items-start">
-        <aside className="hidden lg:block w-[280px] shrink-0 jt-card p-5 sticky top-24">
+        <aside className="hidden lg:block w-[280px] shrink-0 jt-card p-5 sticky top-[140px]">
           {FilterControls}
         </aside>
 

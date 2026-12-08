@@ -312,7 +312,7 @@ export default function PackageDetailClient({
           {/* Left 68% Content Area */}
           <div className="w-full lg:w-[68%] space-y-6">
             {/* Horizontal Content Tabs */}
-            <div className="flex overflow-x-auto gap-1 border-b border-[#E2E8F0] pb-0.5 sticky top-[76px] bg-white z-20 pt-2">
+            <div className="flex overflow-x-auto gap-1 border-b border-[#E2E8F0] pb-0.5 sticky top-[76px] md:top-[117px] xl:top-[125px] bg-white z-20 pt-2">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -593,7 +593,7 @@ export default function PackageDetailClient({
           </div>
 
           {/* Right 32% Sticky Booking Sidebar */}
-          <aside id="book-sidebar" className="w-full lg:w-[32%] jt-card p-6 sticky top-24 space-y-4">
+          <aside id="book-sidebar" className="w-full lg:w-[32%] jt-card p-6 sticky top-24 md:top-[140px] space-y-4">
             <div className="pb-4 border-b border-[#E2E8F0]">
               <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
                 {calc?.is_estimated ? "Estimated Starting Price" : "Confirmed Group Price"}

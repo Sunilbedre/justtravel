@@ -1,22 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Compass,
-  Award,
-  ShieldCheck,
-  Headphones,
   ArrowRight,
-  Calendar,
-  MapPin,
-  Users,
   ChevronDown,
-  MessageCircle,
-  Sparkles,
   CheckCircle2,
   Building2,
-  Plane,
+  Briefcase,
   Check,
   X as XIcon,
 } from "lucide-react";
@@ -29,13 +20,14 @@ import type {
   Review,
   TravelPackage,
 } from "@/lib/types";
-import { formatINR, whatsappLink } from "@/lib/api";
-import { trackEvent } from "@/lib/analytics";
+import { formatINR } from "@/lib/api";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
 import HolidaySearchPanel from "./HolidaySearchPanel";
 import PackageCard from "./PackageCard";
 import EnquiryModal from "./EnquiryModal";
+import TrustStrip from "./TrustStrip";
+import GroupDepartures from "./GroupDepartures";
 
 interface HomepageClientProps {
   destinations: Destination[];
@@ -46,36 +38,6 @@ interface HomepageClientProps {
   reviews: Review[];
   guides: Guide[];
 }
-
-const HERO_SLIDES = [
-  { src: "/media/brand/hero-coastal.webp", label: "Island Escapes & Coastal Horizons" },
-  { src: "/media/destinations/vietnam-halong.avif", label: "Ha Long Bay, Vietnam" },
-  { src: "/media/destinations/europe-swiss.webp", label: "Swiss Alps & Scenic Europe" },
-  { src: "/media/destinations/maldives.webp", label: "Barefoot Luxury, Maldives" },
-];
-
-const TRUST_BENEFITS = [
-  {
-    icon: Compass,
-    title: "Holidays Designed Around You",
-    desc: "Personalised itineraries that match your travel style, interests and budget.",
-  },
-  {
-    icon: Award,
-    title: "Handpicked Experiences",
-    desc: "Carefully selected stays, activities and destinations.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Transparent Pricing",
-    desc: "Clear package details and honest recommendations.",
-  },
-  {
-    icon: Headphones,
-    title: "Dedicated Travel Experts",
-    desc: "Personal assistance before, during and after your journey.",
-  },
-];
 
 const DIFFERENTIATORS = [
   { title: "Truly Tailor-Made", desc: "Built from a blank page around your interests, your people and your budget." },
@@ -128,19 +90,10 @@ export default function HomepageClient({
   reviews,
   guides,
 }: HomepageClientProps) {
-  const [heroSlide, setHeroSlide] = useState(0);
   const [activeCategory, setActiveCategory] = useState("all");
-  const [selectedMonth, setSelectedMonth] = useState("all");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [enquiryPkg, setEnquiryPkg] = useState<TravelPackage | null>(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHeroSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 6500);
-    return () => clearInterval(timer);
-  }, []);
 
   const trendingDestinations = useMemo(() => {
     const priority = ["vietnam", "thailand", "dubai", "malaysia", "sri-lanka", "london", "europe"];
@@ -170,129 +123,72 @@ export default function HomepageClient({
     return list.slice(0, 6);
   }, [packages, activeCategory]);
 
-  const departureMonths = useMemo(() => {
-    const set = new Set<string>();
-    departures.forEach((d) => {
-      if (d.departure_date) set.add(d.departure_date.slice(0, 7));
-    });
-    return Array.from(set).sort();
-  }, [departures]);
-
-  const visibleDepartures = useMemo(() => {
-    if (selectedMonth === "all") return departures;
-    return departures.filter((d) => d.departure_date.startsWith(selectedMonth));
-  }, [departures, selectedMonth]);
-
   return (
     <>
       <SiteHeader destinations={destinations} />
 
       <main className="flex-1 bg-white">
-        {/* SECTION 1: Immersive Editorial Hero & Search Dock */}
-        <section className="relative bg-[#103354]">
-          <div className="relative h-[590px] lg:h-[660px] overflow-hidden">
-            {HERO_SLIDES.map((slide, idx) => (
-              <img
-                key={slide.src}
-                src={slide.src}
-                alt={slide.label}
-                className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ${
-                  idx === heroSlide ? "opacity-100 jt-hero-motion" : "opacity-0"
-                }`}
-              />
-            ))}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#103354]/90 via-[#103354]/62 to-[#103354]/20" />
-            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#103354]/80 to-transparent" />
+        {/* SECTION 1: Hero & search panel */}
+        <section className="relative bg-[#F5F8FC]">
+          <div className="relative overflow-hidden bg-gradient-to-r from-[#06305A] via-[#0A416F] to-[#1B6C99]">
+            <img
+              src="/media/brand/hero-longtail.webp"
+              alt="Longtail boat on a turquoise bay beneath limestone cliffs"
+              fetchPriority="high"
+              className="absolute inset-0 w-full h-full object-cover object-[65%_50%] lg:left-auto lg:w-[58%] lg:object-[50%_60%] lg:[mask-image:linear-gradient(to_right,transparent,black_30%)]"
+            />
+            {/* Keeps the text readable where the photo sits behind it (phones and tablets). */}
+            <div className="absolute inset-0 bg-[#06305A]/70 lg:hidden" />
 
-            <div className="absolute inset-0 flex items-center">
-              <div className="jt-container w-full pb-16 lg:pb-24">
-                <div className="max-w-2xl text-white">
-                  <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-xs mb-5">
-                    <span className="w-2 h-2 rounded-full bg-[#F4B544]" />
-                    <span className="text-xs font-bold tracking-[0.22em] text-[#F4B544] uppercase">
-                      EXPLORE. EXPERIENCE. CHERISH.
-                    </span>
-                  </div>
+            <div className="jt-container relative pt-10 pb-[100px] lg:pt-9 lg:pb-[92px]">
+              <div className="max-w-[700px] text-white">
+                <p className="inline-block px-5 py-2 mb-4 rounded-full border border-[#F4B544]/80 text-[11px] sm:text-[13px] font-bold tracking-[0.2em] text-[#F4B544]">
+                  EXPLORE • EXPERIENCE • CHERISH
+                </p>
 
-                  <h1 className="jt-hero-h1 text-white !text-white mb-5">
-                    Your Next Adventure Starts Here.
-                  </h1>
-                  <p className="text-base sm:text-lg text-white/90 leading-relaxed mb-7 max-w-xl">
-                    Discover extraordinary destinations, handpicked stays and unforgettable experiences. From personalised holidays to exciting group adventures, we take care of every detail so you can simply enjoy the journey.
-                  </p>
+                <h1 className="!text-white text-[38px] sm:text-5xl xl:text-[64px] font-extrabold leading-[1.1] tracking-tight mb-4">
+                  Your Next Adventure
+                  <br className="hidden sm:block" /> Starts Here.
+                </h1>
+                <p className="max-w-[540px] text-base sm:text-[17px] leading-relaxed text-white/95 mb-5">
+                  Discover extraordinary destinations, handpicked stays and unforgettable experiences. From personalised holidays to exciting group adventures, we take care of every detail so you can simply enjoy the journey.
+                </p>
 
-                  <div className="flex flex-wrap items-center gap-3.5 mb-6">
-                    <Link href="/holidays" className="jt-btn-primary">
-                      Explore Holidays <ArrowRight className="w-4 h-4" />
-                    </Link>
-                    <Link
-                      href="/plan-my-trip"
-                      className="jt-btn-secondary !bg-white !text-[#103354] !border-white hover:!bg-[#F5F8FC]"
-                    >
-                      Plan My Trip
-                    </Link>
-                  </div>
-
-                  {/* Quick Destination Jump Chips */}
-                  <div className="hidden sm:flex flex-wrap items-center gap-2 text-xs text-white/85">
-                    <span className="font-semibold text-white/70 mr-1">Popular:</span>
-                    {["Vietnam", "Thailand", "Dubai", "Europe", "Maldives"].map((name) => (
-                      <Link
-                        key={name}
-                        href={`/destinations/${name.toLowerCase()}`}
-                        className="px-3 py-1 rounded-full bg-white/12 hover:bg-white/25 border border-white/15 transition-colors font-medium"
-                      >
-                        {name}
-                      </Link>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center gap-5 mb-5">
+                  <Link href="/holidays" className="inline-flex items-center gap-2.5 h-[50px] px-8 rounded-lg bg-[#0A74BA] text-white font-bold hover:bg-[#075C94] transition-colors">
+                    <Briefcase className="w-5 h-5" /> Explore Holidays <ArrowRight className="w-5 h-5" />
+                  </Link>
+                  <Link href="/plan-my-trip" className="inline-flex items-center h-[50px] px-8 rounded-lg bg-white text-[#08233F] font-bold hover:bg-[#F1F5F9] transition-colors">
+                    Plan My Trip
+                  </Link>
                 </div>
-              </div>
-            </div>
 
-            {/* Slide Indicator & Caption */}
-            <div className="hidden lg:flex items-center gap-4 absolute right-10 bottom-28 z-10 text-xs text-white/85">
-              <span className="font-medium tracking-wide">{HERO_SLIDES[heroSlide].label}</span>
-              <div className="flex items-center gap-1.5">
-                {HERO_SLIDES.map((s, idx) => (
-                  <button
-                    key={s.src}
-                    type="button"
-                    aria-label={`Show slide ${idx + 1}`}
-                    onClick={() => setHeroSlide(idx)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      idx === heroSlide ? "w-6 bg-[#F4B544]" : "w-2 bg-white/45 hover:bg-white/75"
-                    }`}
-                  />
-                ))}
+                <div className="flex flex-wrap items-center gap-3 text-[14px] font-bold">
+                  <span className="mr-1">Popular:</span>
+                  {["Vietnam", "Thailand", "Dubai", "Europe", "Malaysia"].map((name) => (
+                    <Link
+                      key={name}
+                      href={`/destinations/${name.toLowerCase()}`}
+                      className="px-5 py-1.5 rounded-full border border-white/45 bg-[#06305A]/30 hover:bg-white/20 transition-colors"
+                    >
+                      {name}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Overlapping Floating Booking Search Dock */}
-          <div className="bg-[#F5F8FC] pb-10">
-            <div className="jt-container -mt-16 lg:-mt-24 relative z-20">
-              <HolidaySearchPanel destinations={destinations} />
-            </div>
+          {/* Search panel overlapping the hero */}
+          <div className="jt-container relative z-20 -mt-[68px] pb-10">
+            <HolidaySearchPanel destinations={destinations} />
           </div>
         </section>
 
         {/* SECTION 2: Trust & Benefits Strip */}
-        <section className="bg-[#F5F8FC] border-b border-[#E2E8F0] pb-12 pt-2">
+        <section className="bg-[#F5F8FC] pb-12 pt-2">
           <div className="jt-container">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {TRUST_BENEFITS.map((b) => (
-                <div key={b.title} className="jt-card p-6 flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-[#167BB8]/10 border border-[#167BB8]/15 text-[#167BB8] flex items-center justify-center shrink-0">
-                    <b.icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-[#102A43] mb-1">{b.title}</h3>
-                    <p className="text-[14px] text-[#475569] leading-relaxed">{b.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <TrustStrip />
           </div>
         </section>
 
@@ -442,157 +338,8 @@ export default function HomepageClient({
           </div>
         </section>
 
-        {/* SECTION 5: Fixed Departure Group Tours — Boarding-Pass Cards */}
-        <section className="jt-section bg-white">
-          <div className="jt-container">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#16A6AC] mb-2">
-                  Confirmed Departures from Bengaluru
-                </p>
-                <h2 className="jt-section-h2 mb-2">Great Journeys. Even Better Company.</h2>
-                <p className="text-[18px] text-[#475569] max-w-2xl">
-                  Discover new destinations with like-minded travellers. Our carefully organised group departures bring together exciting itineraries, comfortable stays and memorable shared experiences.
-                </p>
-              </div>
-              <Link href="/group-tours" className="jt-btn-secondary shrink-0">
-                View All Group Departures <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-
-            {departureMonths.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 mb-6">
-                <span className="text-sm font-semibold text-[#102A43] mr-2">Browse by Month:</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMonth("all")}
-                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold border cursor-pointer ${
-                    selectedMonth === "all"
-                      ? "bg-[#103354] text-white border-[#103354]"
-                      : "bg-white text-[#475569] border-[#E2E8F0]"
-                  }`}
-                >
-                  All Upcoming
-                </button>
-                {departureMonths.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setSelectedMonth(m)}
-                    className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold border cursor-pointer ${
-                      selectedMonth === m
-                        ? "bg-[#103354] text-white border-[#103354]"
-                        : "bg-white text-[#475569] border-[#E2E8F0]"
-                    }`}
-                  >
-                    {new Date(m + "-01").toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-5">
-              {visibleDepartures.map((dep) => {
-                const pkg = dep.package;
-                const dDate = new Date(dep.departure_date);
-                const rDate = new Date(dep.return_date);
-                const occupancyPct = dep.max_capacity > 0
-                  ? Math.round(((dep.max_capacity - dep.available_seats) / dep.max_capacity) * 100)
-                  : 0;
-
-                return (
-                  <div
-                    key={dep.id}
-                    className="jt-card jt-card-interactive overflow-hidden grid grid-cols-1 lg:grid-cols-12"
-                  >
-                    {/* Date & Photo Column */}
-                    <div className="lg:col-span-4 relative min-h-[200px] overflow-hidden bg-[#103354]">
-                      <img
-                        src={pkg?.hero_image || "/media/destinations/vietnam-halong.avif"}
-                        alt={pkg?.title || "Group Departure"}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#103354]/90 via-[#103354]/30 to-transparent" />
-                      <div className="absolute top-4 left-4 bg-white rounded-xl px-3.5 py-2 text-center shadow-md">
-                        <div className="text-xs font-bold uppercase text-[#167BB8]">
-                          {dDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
-                        </div>
-                        <div className="text-2xl font-extrabold text-[#102A43] leading-none my-0.5">
-                          {dDate.toLocaleDateString("en-IN", { day: "2-digit" })}
-                        </div>
-                        <div className="text-[11px] font-semibold text-[#64748B]">Departure</div>
-                      </div>
-                      <span className="absolute bottom-3 left-4 px-3 py-1 rounded-full bg-[#16A6AC] text-white text-xs font-bold uppercase tracking-wide">
-                        {dep.status.replace("_", " ")}
-                      </span>
-                    </div>
-
-                    {/* Details Column */}
-                    <div className="lg:col-span-5 p-6 flex flex-col justify-between">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#167BB8] mb-1.5">
-                          <Plane className="w-3.5 h-3.5" />
-                          <span>{dep.departure_city} Departure</span>
-                          <span>•</span>
-                          <span>{pkg?.duration_nights} Nights / {pkg?.duration_days} Days</span>
-                        </div>
-                        <h3 className="text-xl lg:text-2xl font-bold text-[#102A43] mb-2">
-                          {pkg?.title || dep.package?.destination?.name}
-                        </h3>
-                        <p className="text-sm text-[#475569] flex items-center gap-2 mb-4">
-                          <Calendar className="w-4 h-4 text-[#167BB8] shrink-0" />
-                          <span>
-                            {dDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} –{" "}
-                            {rDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                          </span>
-                        </p>
-                      </div>
-
-                      <div className="pt-4 border-t border-[#E2E8F0]">
-                        <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
-                          <span className="inline-flex items-center gap-1.5 text-[#15803D]">
-                            <Users className="w-4 h-4" />
-                            {dep.available_seats} of {dep.max_capacity} seats available
-                          </span>
-                          <span className="text-[#64748B]">{occupancyPct}% booked</span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-[#F5F8FC] border border-[#E2E8F0] overflow-hidden">
-                          <div className="h-full bg-[#15803D]" style={{ width: `${Math.max(4, occupancyPct)}%` }} />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Price & Actions Column */}
-                    <div className="lg:col-span-3 p-6 bg-[#F5F8FC] border-t lg:border-t-0 lg:border-l border-[#E2E8F0] flex flex-col justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-semibold text-[#64748B]">Price per person</div>
-                        <div className="jt-price mt-0.5">{formatINR(dep.adult_price)}</div>
-                        <div className="text-xs font-medium text-[#167BB8] mt-1">
-                          Booking Deposit: {formatINR(dep.booking_deposit)} / person
-                        </div>
-                      </div>
-                      <div className="space-y-2.5">
-                        <Link
-                          href={`/packages/${pkg?.slug || ""}?departure=${dep.id}#book-sidebar`}
-                          className="jt-btn-primary w-full text-sm !h-11"
-                        >
-                          {dep.status === "sold_out" ? "Join Waitlist" : "Book Your Seat"}
-                        </Link>
-                        <Link
-                          href={`/packages/${pkg?.slug || ""}`}
-                          className="jt-btn-secondary w-full text-sm !h-11"
-                        >
-                          View Itinerary
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        {/* SECTION 5: Fixed Departure Group Tours */}
+        <GroupDepartures departures={departures} packages={packages} />
 
         {/* SECTION 6: Travel by Experience */}
         <section className="jt-section bg-[#F5F8FC] border-y border-[#E2E8F0]">
@@ -962,32 +709,6 @@ export default function HomepageClient({
           </div>
         </section>
 
-        {/* SECTION 14: Final Conversion Section */}
-        <section className="jt-section bg-white">
-          <div className="jt-container">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F5F8FC] p-8 lg:p-14 text-center max-w-4xl mx-auto shadow-sm">
-              <Sparkles className="w-8 h-8 text-[#F4B544] mx-auto mb-3" />
-              <h2 className="jt-section-h2 mb-3">Let&apos;s Turn Your Travel Dreams Into Reality.</h2>
-              <p className="text-[18px] text-[#475569] max-w-2xl mx-auto mb-7">
-                Speak with our travel experts and start planning a holiday you&apos;ll remember long after you return.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-4">
-                <Link href="/plan-my-trip" className="jt-btn-primary">
-                  Plan My Holiday <ArrowRight className="w-4 h-4" />
-                </Link>
-                <a
-                  href={whatsappLink("Hi Just Travel, I would like to plan a holiday.")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => trackEvent("whatsapp_click", { location: "final_cta" })}
-                  className="jt-btn-secondary !border-[#15803D] !text-[#15803D]"
-                >
-                  <MessageCircle className="w-4 h-4" /> Chat on WhatsApp
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       <SiteFooter />
