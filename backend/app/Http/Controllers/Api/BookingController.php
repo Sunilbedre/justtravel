@@ -171,23 +171,41 @@ class BookingController extends Controller
         ], 'booking_req:' . $booking->booking_ref);
 
         return response()->json([
-            'booking' => $booking->load(['package:id,title,slug,hero_image', 'departure', 'travellers', 'payments']),
+            'booking' => $booking->load(['package:id,title,slug,hero_image', 'departure', 'travellers', 'payments'])
+                ->makeVisible('access_token'),
             'requires_supplier_confirmation' => $booking->status === 'pending_confirmation',
         ], 201);
     }
 
-    public function show(string $bookingRef): JsonResponse
+    /**
+     * Booking refs are sequential and guessable, so they never grant access on their own.
+     * A wrong or missing token gets the same 404 as an unknown ref.
+     */
+    private function ownedBooking(Request $request, string $bookingRef): Booking
     {
-        $booking = Booking::where('booking_ref', $bookingRef)
-            ->with(['package:id,title,slug,hero_image,duration_nights,duration_days,cities_covered', 'departure', 'travellers', 'payments', 'refunds'])
-            ->firstOrFail();
+        $booking = Booking::where('booking_ref', $bookingRef)->first();
+        $token = (string) $request->header('X-Booking-Token', '');
+
+        abort_unless(
+            $booking && $token !== '' && hash_equals((string) $booking->access_token, $token),
+            404,
+            'Booking not found.'
+        );
+
+        return $booking;
+    }
+
+    public function show(Request $request, string $bookingRef): JsonResponse
+    {
+        $booking = $this->ownedBooking($request, $bookingRef)
+            ->load(['package:id,title,slug,hero_image,duration_nights,duration_days,cities_covered', 'departure', 'travellers', 'payments', 'refunds']);
 
         return response()->json(['booking' => $booking]);
     }
 
     public function createPaymentOrder(Request $request, string $bookingRef, RazorpayService $razorpay): JsonResponse
     {
-        $booking = Booking::where('booking_ref', $bookingRef)->firstOrFail();
+        $booking = $this->ownedBooking($request, $bookingRef);
 
         if ($booking->status === 'pending_confirmation') {
             return response()->json([
@@ -206,7 +224,9 @@ class BookingController extends Controller
             default => min((float) $booking->balance_amount, (float) $booking->deposit_amount ?: (float) $booking->balance_amount),
         };
 
-        $idempotencyKey = $request->header('X-Idempotency-Key') ?: ($booking->booking_ref . ':' . $stage . ':' . number_format($amount, 2, '.', ''));
+        // Always prefixed with the booking, so one booking's key can never return another's payment.
+        $clientKey = (string) $request->header('X-Idempotency-Key', '');
+        $idempotencyKey = $booking->booking_ref . ':' . ($clientKey !== '' ? sha1($clientKey) : $stage . ':' . number_format($amount, 2, '.', ''));
 
         $existing = Payment::where('idempotency_key', $idempotencyKey)
             ->where('status', 'created')
@@ -252,6 +272,8 @@ class BookingController extends Controller
         InventoryHoldService $holds,
         WebhookDispatcherService $webhooks
     ): JsonResponse {
+        $owned = $this->ownedBooking($request, $bookingRef);
+
         $data = $request->validate([
             'razorpay_order_id' => 'required|string',
             'razorpay_payment_id' => 'required|string',
@@ -259,7 +281,10 @@ class BookingController extends Controller
         ]);
 
         if (!$razorpay->verifyPaymentSignature($data['razorpay_order_id'], $data['razorpay_payment_id'], $data['razorpay_signature'])) {
-            Payment::where('gateway_order_id', $data['razorpay_order_id'])->update(['status' => 'failed']);
+            Payment::where('booking_id', $owned->id)
+                ->where('gateway_order_id', $data['razorpay_order_id'])
+                ->where('status', 'created')
+                ->update(['status' => 'failed']);
             return response()->json(['message' => 'Payment signature verification failed.'], 400);
         }
 
@@ -374,8 +399,8 @@ class BookingController extends Controller
 
     public function cancel(Request $request, string $bookingRef, InventoryHoldService $holds, WebhookDispatcherService $webhooks): JsonResponse
     {
+        $booking = $this->ownedBooking($request, $bookingRef);
         $request->validate(['reason' => 'required|string|max:1000']);
-        $booking = Booking::where('booking_ref', $bookingRef)->firstOrFail();
 
         if ($booking->status === 'cancelled') {
             return response()->json(['message' => 'Booking is already cancelled.'], 422);
@@ -424,15 +449,13 @@ class BookingController extends Controller
         ]);
     }
 
-    public function voucherPdf(string $bookingRef, PdfGeneratorService $pdf)
+    public function voucherPdf(Request $request, string $bookingRef, PdfGeneratorService $pdf)
     {
-        $booking = Booking::where('booking_ref', $bookingRef)->firstOrFail();
-        return $pdf->bookingVoucher($booking);
+        return $pdf->bookingVoucher($this->ownedBooking($request, $bookingRef));
     }
 
-    public function invoicePdf(string $bookingRef, PdfGeneratorService $pdf)
+    public function invoicePdf(Request $request, string $bookingRef, PdfGeneratorService $pdf)
     {
-        $booking = Booking::where('booking_ref', $bookingRef)->firstOrFail();
-        return $pdf->paymentInvoice($booking);
+        return $pdf->paymentInvoice($this->ownedBooking($request, $bookingRef));
     }
 }

@@ -14,6 +14,21 @@ return [
     |
     */
 
+    'razorpay' => [
+        'key_id' => env('RAZORPAY_KEY_ID'),
+        'key_secret' => env('RAZORPAY_KEY_SECRET'),
+        'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
+        'mode' => env('RAZORPAY_MODE', 'sandbox'),
+    ],
+
+    'otp' => [
+        // Returns the login code in the API response. Local development only.
+        'expose_in_response' => env('OTP_EXPOSE_IN_RESPONSE', false),
+    ],
+
+    // Initial password for newly seeded staff accounts. Blank = random per account.
+    'seed_staff_password' => env('SEED_STAFF_PASSWORD'),
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

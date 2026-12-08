@@ -37,7 +37,7 @@ class QuotationController extends Controller
 
         if ($quotation->converted_booking_id) {
             $existing = Booking::find($quotation->converted_booking_id);
-            return response()->json(['quotation' => $quotation, 'booking' => $existing]);
+            return response()->json(['quotation' => $quotation, 'booking' => $existing?->makeVisible('access_token')]);
         }
 
         $version = $quotation->versions->first();
@@ -118,7 +118,7 @@ class QuotationController extends Controller
 
         return response()->json([
             'quotation' => $quotation->fresh(),
-            'booking' => $booking,
+            'booking' => $booking->makeVisible('access_token'),
             'message' => 'Quotation accepted and converted to booking ' . $booking->booking_ref . '.',
         ]);
     }

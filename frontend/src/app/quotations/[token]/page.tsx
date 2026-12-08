@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { CheckCircle2, Download, MessageSquare } from "lucide-react";
 import { API_BASE, apiFetch, formatINR } from "@/lib/api";
+import { rememberBookingToken } from "@/lib/bookingAccess";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 
@@ -48,9 +49,10 @@ export default function QuotationCustomerPage() {
   }, [token]);
 
   const handleAccept = async () => {
-    const res = await apiFetch<{ booking: { booking_ref: string } }>(`/quotations/${token}/accept`, {
+    const res = await apiFetch<{ booking: { booking_ref: string; access_token: string } }>(`/quotations/${token}/accept`, {
       method: "POST",
     });
+    rememberBookingToken(res.booking.booking_ref, res.booking.access_token);
     router.push(`/checkout/${res.booking.booking_ref}`);
   };
 

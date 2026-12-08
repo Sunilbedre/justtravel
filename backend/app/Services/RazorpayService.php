@@ -14,10 +14,11 @@ class RazorpayService
 
     public function __construct()
     {
-        $this->keyId = (string) env('RAZORPAY_KEY_ID', '');
-        $this->keySecret = (string) env('RAZORPAY_KEY_SECRET', '');
-        $this->webhookSecret = (string) env('RAZORPAY_WEBHOOK_SECRET', '');
-        $this->mode = (string) env('RAZORPAY_MODE', 'sandbox');
+        // Read through config(): env() returns nothing once `php artisan config:cache` has run.
+        $this->keyId = (string) config('services.razorpay.key_id');
+        $this->keySecret = (string) config('services.razorpay.key_secret');
+        $this->webhookSecret = (string) config('services.razorpay.webhook_secret');
+        $this->mode = (string) config('services.razorpay.mode', 'sandbox');
     }
 
     public function isLiveConfigured(): bool
@@ -61,21 +62,17 @@ class RazorpayService
 
     public function verifyPaymentSignature(string $orderId, string $paymentId, string $signature): bool
     {
-        $secret = $this->keySecret ?: 'just_travel_sandbox_secret';
-        $expected = hash_hmac('sha256', $orderId . '|' . $paymentId, $secret);
-        return hash_equals($expected, $signature);
+        return $this->signatureMatches($orderId . '|' . $paymentId, $signature, $this->keySecret);
     }
 
     public function verifyWebhookSignature(string $rawBody, string $signature): bool
     {
-        $secret = $this->webhookSecret ?: ($this->keySecret ?: 'just_travel_sandbox_webhook_secret');
-        $expected = hash_hmac('sha256', $rawBody, $secret);
-        return hash_equals($expected, $signature);
+        return $this->signatureMatches($rawBody, $signature, $this->webhookSecret);
     }
 
-    public function generateSandboxSignature(string $orderId, string $paymentId): string
+    // No fallback secret: without a configured one, nothing can be verified as paid.
+    private function signatureMatches(string $payload, string $signature, string $secret): bool
     {
-        $secret = $this->keySecret ?: 'just_travel_sandbox_secret';
-        return hash_hmac('sha256', $orderId . '|' . $paymentId, $secret);
+        return $secret !== '' && hash_equals(hash_hmac('sha256', $payload, $secret), $signature);
     }
 }

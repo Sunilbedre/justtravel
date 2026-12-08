@@ -13,7 +13,6 @@ use App\Models\TravelDocument;
 use App\Models\User;
 use App\Models\WebhookLog;
 use App\Services\InventoryHoldService;
-use App\Services\RazorpayService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +26,12 @@ class JustTravelPlatformTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config([
+            'services.razorpay.key_secret' => 'test_key_secret',
+            'services.razorpay.webhook_secret' => 'test_webhook_secret',
+            'services.razorpay.mode' => 'sandbox',
+            'services.otp.expose_in_response' => true,
+        ]);
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -119,7 +124,7 @@ class JustTravelPlatformTest extends TestCase
         ])->assertCreated();
 
         $reqRef = $reqBooking->json('booking.booking_ref');
-        $this->postJson("/api/v1/bookings/{$reqRef}/payment-order", ['payment_stage' => 'deposit'])
+        $this->postJson("/api/v1/bookings/{$reqRef}/payment-order", ['payment_stage' => 'deposit'], ['X-Booking-Token' => $reqBooking->json('booking.access_token')])
             ->assertStatus(422);
 
         // 2. Instant Group Departure Booking + Server-side HMAC Payment Verification
@@ -138,10 +143,11 @@ class JustTravelPlatformTest extends TestCase
 
         $bookingRef = $instRes->json('booking.booking_ref');
         $this->assertStringStartsWith('JT-', $bookingRef);
+        $auth = ['X-Booking-Token' => $instRes->json('booking.access_token')];
 
         $orderRes = $this->postJson("/api/v1/bookings/{$bookingRef}/payment-order", [
             'payment_stage' => 'deposit',
-        ])->assertOk();
+        ], $auth)->assertOk();
 
         $orderId = $orderRes->json('order.id');
         $payId = 'pay_test_' . uniqid();
@@ -151,30 +157,29 @@ class JustTravelPlatformTest extends TestCase
             'razorpay_order_id' => $orderId,
             'razorpay_payment_id' => $payId,
             'razorpay_signature' => 'invalid_sig',
-        ])->assertStatus(400);
+        ], $auth)->assertStatus(400);
 
         // Valid HMAC signature succeeds & converts hold to confirmed seat
-        $rzp = app(RazorpayService::class);
-        $validSig = $rzp->generateSandboxSignature($orderId, $payId);
+        $validSig = hash_hmac('sha256', $orderId . '|' . $payId, 'test_key_secret');
         $verifyRes = $this->postJson("/api/v1/bookings/{$bookingRef}/verify-payment", [
             'razorpay_order_id' => $orderId,
             'razorpay_payment_id' => $payId,
             'razorpay_signature' => $validSig,
-        ])->assertOk();
+        ], $auth)->assertOk();
 
         $this->assertSame('partially_paid', $verifyRes->json('booking.status'));
         $this->assertEquals(2, $dep->fresh()->confirmed_bookings);
         $this->assertEquals(0, $dep->fresh()->reserved_seats);
 
         // Signed Razorpay webhook for balance payment + idempotency check
-        $balOrder = $this->postJson("/api/v1/bookings/{$bookingRef}/payment-order", ['payment_stage' => 'balance'])->assertOk();
+        $balOrder = $this->postJson("/api/v1/bookings/{$bookingRef}/payment-order", ['payment_stage' => 'balance'], $auth)->assertOk();
         $balOrderId = $balOrder->json('order.id');
         $balPayId = 'pay_wh_' . uniqid();
         $whPayload = json_encode([
             'event' => 'payment.captured',
             'payload' => ['payment' => ['entity' => ['id' => $balPayId, 'order_id' => $balOrderId]]],
         ]);
-        $whSig = hash_hmac('sha256', $whPayload, 'just_travel_sandbox_webhook_secret');
+        $whSig = hash_hmac('sha256', $whPayload, 'test_webhook_secret');
 
         $this->call('POST', '/api/v1/webhooks/razorpay', [], [], [], [
             'HTTP_X-Razorpay-Signature' => $whSig,
@@ -192,13 +197,13 @@ class JustTravelPlatformTest extends TestCase
         $this->assertEquals(0, $booking->balance_amount);
 
         // PDF voucher & invoice endpoints work
-        $this->get("/api/v1/bookings/{$bookingRef}/voucher.pdf")->assertOk();
-        $this->get("/api/v1/bookings/{$bookingRef}/invoice.pdf")->assertOk();
+        $this->get("/api/v1/bookings/{$bookingRef}/voucher.pdf", $auth)->assertOk();
+        $this->get("/api/v1/bookings/{$bookingRef}/invoice.pdf", $auth)->assertOk();
 
         // Cancellation releases seats & computes fee per policy
         $cancelRes = $this->postJson("/api/v1/bookings/{$bookingRef}/cancel", [
             'reason' => 'Change in travel plans',
-        ])->assertOk();
+        ], $auth)->assertOk();
         $this->assertSame('cancelled', $cancelRes->json('booking.status'));
         $this->assertEquals(0, $dep->fresh()->confirmed_bookings);
     }

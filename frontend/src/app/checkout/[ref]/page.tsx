@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Download, ShieldCheck, AlertCircle, CreditCard } from "lucide-react";
-import { API_BASE, apiFetch, formatINR } from "@/lib/api";
+import { apiFetch, formatINR } from "@/lib/api";
+import { bookingHeaders, claimBookingTokenFromUrl, downloadBookingPdf } from "@/lib/bookingAccess";
 import { trackEvent } from "@/lib/analytics";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -40,7 +41,8 @@ export default function CheckoutBookingPage() {
 
   const loadBooking = useCallback(async () => {
     try {
-      const res = await apiFetch<{ booking: BookingDetail }>(`/bookings/${ref}`);
+      claimBookingTokenFromUrl(ref);
+      const res = await apiFetch<{ booking: BookingDetail }>(`/bookings/${ref}`, { headers: bookingHeaders(ref) });
       setBooking(res.booking);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Booking not found.");
@@ -64,6 +66,7 @@ export default function CheckoutBookingPage() {
         sandbox_mode: boolean;
       }>(`/bookings/${booking.booking_ref}/payment-order`, {
         method: "POST",
+        headers: bookingHeaders(booking.booking_ref),
         body: JSON.stringify({ payment_stage: stage }),
       });
 
@@ -90,7 +93,12 @@ export default function CheckoutBookingPage() {
           {loading ? (
             <div className="jt-card p-8">Loading booking {ref}...</div>
           ) : !booking ? (
-            <div className="jt-card p-8 text-center text-[#DC2626]">{error || "Booking not found"}</div>
+            <div className="jt-card p-8 text-center">
+              <p className="text-[#DC2626] mb-2">{error || "Booking not found"}</p>
+              <p className="text-sm text-[#475569]">
+                Open this booking from the link you were given, or sign in to <Link href="/account" className="font-semibold text-[#167BB8] hover:underline">My Bookings</Link>.
+              </p>
+            </div>
           ) : (
             <div className="space-y-6">
               <div className="jt-card p-6 sm:p-8">
@@ -178,22 +186,20 @@ export default function CheckoutBookingPage() {
                 )}
 
                 <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex flex-wrap gap-3">
-                  <a
-                    href={`${API_BASE}/bookings/${booking.booking_ref}/voucher.pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="jt-btn-secondary !h-10 text-xs"
+                  <button
+                    type="button"
+                    onClick={() => downloadBookingPdf(booking.booking_ref, "voucher").catch((e: Error) => setError(e.message))}
+                    className="jt-btn-secondary !h-10 text-xs cursor-pointer"
                   >
                     <Download className="w-4 h-4" /> Download Voucher PDF
-                  </a>
-                  <a
-                    href={`${API_BASE}/bookings/${booking.booking_ref}/invoice.pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="jt-btn-secondary !h-10 text-xs"
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadBookingPdf(booking.booking_ref, "invoice").catch((e: Error) => setError(e.message))}
+                    className="jt-btn-secondary !h-10 text-xs cursor-pointer"
                   >
                     <Download className="w-4 h-4" /> Download Invoice PDF
-                  </a>
+                  </button>
                   <Link href="/account" className="jt-btn-secondary !h-10 text-xs">
                     Go to Customer Portal
                   </Link>

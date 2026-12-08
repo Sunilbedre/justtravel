@@ -14,15 +14,16 @@ import {
   LogOut,
   ShieldCheck,
 } from "lucide-react";
-import { API_BASE, apiFetch, formatINR } from "@/lib/api";
+import { apiFetch, formatINR } from "@/lib/api";
+import { downloadBookingPdf, rememberBookingToken } from "@/lib/bookingAccess";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 
 interface DashboardData {
   customer: { id: number; name: string; email?: string; phone?: string; city?: string; billing_address?: string; gst_company?: string; gstin?: string };
-  upcoming_trips: Array<{ id: number; booking_ref: string; status: string; total_amount: number; paid_amount?: number; balance_amount?: number; travel_date?: string; package?: { title: string; slug: string } }>;
-  booking_requests: Array<{ id: number; booking_ref: string; status: string; total_amount: number; paid_amount?: number; balance_amount?: number; package?: { title: string; slug: string } }>;
-  past_bookings: Array<{ id: number; booking_ref: string; status: string; total_amount: number; paid_amount?: number; balance_amount?: number; package?: { title: string; slug: string } }>;
+  upcoming_trips: Array<{ id: number; booking_ref: string; access_token: string; status: string; total_amount: number; paid_amount?: number; balance_amount?: number; travel_date?: string; package?: { title: string; slug: string } }>;
+  booking_requests: Array<{ id: number; booking_ref: string; access_token: string; status: string; total_amount: number; paid_amount?: number; balance_amount?: number; package?: { title: string; slug: string } }>;
+  past_bookings: Array<{ id: number; booking_ref: string; access_token: string; status: string; total_amount: number; paid_amount?: number; balance_amount?: number; package?: { title: string; slug: string } }>;
   quotations: Array<{ id: number; reference_code: string; access_token: string; title: string; status: string; total_amount: number }>;
   saved_packages: Array<{ id: number; title: string; slug: string; base_price_per_person: number }>;
   documents: Array<{ id: number; document_type: string; original_filename: string; is_verified: boolean; created_at: string }>;
@@ -49,6 +50,9 @@ export default function CustomerAccountPage() {
   const loadDashboard = useCallback(async (tok: string) => {
     try {
       const res = await apiFetch<DashboardData>("/customer/dashboard", { token: tok });
+      [...res.upcoming_trips, ...res.booking_requests, ...res.past_bookings].forEach((b) =>
+        rememberBookingToken(b.booking_ref, b.access_token)
+      );
       setDash(res);
     } catch {
       localStorage.removeItem("jt_customer_token");
@@ -258,12 +262,12 @@ export default function CustomerAccountPage() {
                           <Link href={`/checkout/${b.booking_ref}`} className="jt-btn-primary !h-10 text-xs">
                             View / Pay
                           </Link>
-                          <a href={`${API_BASE}/bookings/${b.booking_ref}/voucher.pdf`} target="_blank" rel="noopener noreferrer" className="jt-btn-secondary !h-10 text-xs">
+                          <button type="button" onClick={() => downloadBookingPdf(b.booking_ref, "voucher").catch((e: Error) => setNotice(e.message))} className="jt-btn-secondary !h-10 text-xs cursor-pointer">
                             <Download className="w-3.5 h-3.5" /> Voucher
-                          </a>
-                          <a href={`${API_BASE}/bookings/${b.booking_ref}/invoice.pdf`} target="_blank" rel="noopener noreferrer" className="jt-btn-secondary !h-10 text-xs">
+                          </button>
+                          <button type="button" onClick={() => downloadBookingPdf(b.booking_ref, "invoice").catch((e: Error) => setNotice(e.message))} className="jt-btn-secondary !h-10 text-xs cursor-pointer">
                             <Download className="w-3.5 h-3.5" /> Invoice
-                          </a>
+                          </button>
                         </div>
                       </div>
                     ))

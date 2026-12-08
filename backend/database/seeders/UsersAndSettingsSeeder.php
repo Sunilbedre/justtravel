@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\WebsiteSetting;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UsersAndSettingsSeeder extends Seeder
 {
@@ -20,19 +21,31 @@ class UsersAndSettingsSeeder extends Seeder
             ['name' => 'Ananya Deshmukh', 'email' => 'content@just-travel.in', 'role' => 'content_manager', 'phone' => '+91 96060 75001', 'department' => 'Content & SEO'],
         ];
 
+        // Existing accounts are left alone, so re-seeding never resets a password or re-enables a disabled user.
+        $initialPassword = (string) config('services.seed_staff_password');
+        $created = 0;
+
         foreach ($staff as $u) {
-            User::updateOrCreate(
-                ['email' => $u['email']],
-                [
-                    'name' => $u['name'],
-                    'password' => Hash::make('JustTravel@2026'),
-                    'role' => $u['role'],
-                    'phone' => $u['phone'],
-                    'department' => $u['department'],
-                    'is_active' => true,
-                    'email_verified_at' => now(),
-                ]
-            );
+            if (User::where('email', $u['email'])->exists()) {
+                continue;
+            }
+
+            $user = new User([
+                'name' => $u['name'],
+                'email' => $u['email'],
+                'password' => Hash::make($initialPassword !== '' ? $initialPassword : Str::random(40)),
+                'role' => $u['role'],
+                'phone' => $u['phone'],
+                'department' => $u['department'],
+                'is_active' => true,
+            ]);
+            $user->email_verified_at = now();
+            $user->save();
+            $created++;
+        }
+
+        if ($created > 0 && $initialPassword === '') {
+            $this->command?->warn("Created {$created} staff account(s) with random passwords. Set one with: php artisan justtravel:staff-password <email>");
         }
 
         $settings = [

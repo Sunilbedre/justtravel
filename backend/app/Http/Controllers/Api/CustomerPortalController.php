@@ -11,10 +11,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class CustomerPortalController extends Controller
 {
@@ -38,13 +39,12 @@ class CustomerPortalController extends Controller
             'otp_expires_at' => now()->addMinutes(10),
         ]);
 
-        Log::info("Customer OTP issued for {$id}: {$otp}");
-
         $resp = [
             'message' => 'A 6-digit verification code has been sent to ' . $id . '.',
             'channel' => $isEmail ? 'email' : 'mobile',
         ];
-        if (config('app.env') !== 'production') {
+        // Local development only: needs an explicit opt-in and is ignored in production.
+        if (config('services.otp.expose_in_response') && !app()->environment('production')) {
             $resp['dev_otp'] = $otp;
         }
 
@@ -69,9 +69,18 @@ class CustomerPortalController extends Controller
             return response()->json(['message' => 'OTP expired or invalid.'], 422);
         }
 
+        // Limit guesses per account, whichever address they come from.
+        $attemptKey = 'otp-verify:' . $customer->id;
+        if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
+            return response()->json(['message' => 'Too many incorrect codes. Please try again in a few minutes.'], 429);
+        }
+
         if (!Hash::check($data['otp'], $customer->otp_code_hash)) {
+            RateLimiter::hit($attemptKey, 600);
             return response()->json(['message' => 'Incorrect verification code.'], 422);
         }
+
+        RateLimiter::clear($attemptKey);
 
         $customer->update([
             'otp_code_hash' => null,
@@ -99,10 +108,11 @@ class CustomerPortalController extends Controller
         $customer = $this->authCustomer($request);
 
         $bookings = Booking::where('customer_id', $customer->id)
-            ->orWhere('primary_email', $customer->email)
+            ->when($customer->email, fn ($q, $email) => $q->orWhere('primary_email', $email))
             ->with(['package:id,title,slug,hero_image,duration_nights,duration_days', 'departure', 'payments'])
             ->latest()
-            ->get();
+            ->get()
+            ->each->makeVisible('access_token');
 
         $quotations = $customer->quotations()->with('versions')->latest()->get();
         $saved = $customer->savedPackages()->with('destination:id,name,slug')->get();
@@ -138,7 +148,7 @@ class CustomerPortalController extends Controller
         $customer = $this->authCustomer($request);
         $data = $request->validate([
             'document_type' => 'required|string|in:passport,visa,id_proof,insurance,ticket,voucher,other',
-            'booking_id' => 'nullable|exists:bookings,id',
+            'booking_id' => ['nullable', Rule::exists('bookings', 'id')->where('customer_id', $customer->id)],
             'expires_at' => 'nullable|date',
             'file' => 'required|file|max:8192|mimes:pdf,jpg,jpeg,png,webp',
         ]);
@@ -191,7 +201,7 @@ class CustomerPortalController extends Controller
     {
         $customer = $this->authCustomer($request);
         $data = $request->validate([
-            'booking_id' => 'nullable|exists:bookings,id',
+            'booking_id' => ['nullable', Rule::exists('bookings', 'id')->where('customer_id', $customer->id)],
             'subject' => 'required|string|max:180',
             'message' => 'required|string|max:3000',
         ]);

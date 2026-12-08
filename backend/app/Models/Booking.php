@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Booking extends Model
 {
@@ -19,6 +20,16 @@ class Booking extends Model
         'gst_company', 'gst_number', 'special_requests', 'terms_accepted_at',
         'cancelled_at', 'cancellation_reason', 'cancellation_fee', 'refund_eligible_amount',
     ];
+
+    // Secret that proves the caller owns this booking. Only revealed where explicitly made visible.
+    protected $hidden = ['access_token'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Booking $booking) {
+            $booking->access_token ??= Str::random(40);
+        });
+    }
 
     protected function casts(): array
     {

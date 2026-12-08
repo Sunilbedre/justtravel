@@ -58,7 +58,7 @@ export default function AdminDashboardPage() {
   const [departures, setDepartures] = useState<Array<{ id: number; departure_date: string; return_date: string; departure_city: string; max_capacity: number; confirmed_bookings: number; available_seats: number; adult_price: number; status: string; package?: { title: string } }>>([]);
   const [enquiries, setEnquiries] = useState<Array<{ id: number; reference_code: string; enquiry_type: string; name: string; email: string; phone: string; destination_text?: string; adults: number; children: number; status: string; lead_source?: string }>>([]);
   const [quotations, setQuotations] = useState<Array<{ id: number; reference_code: string; access_token: string; title: string; customer_name: string; total_amount: number; status: string; current_version: number }>>([]);
-  const [bookings, setBookings] = useState<Array<{ id: number; booking_ref: string; booking_mode: string; primary_name: string; total_amount: number; paid_amount: number; balance_amount: number; status: string; package?: { title: string } }>>([]);
+  const [bookings, setBookings] = useState<Array<{ id: number; booking_ref: string; access_token: string; booking_mode: string; primary_name: string; total_amount: number; paid_amount: number; balance_amount: number; status: string; package?: { title: string } }>>([]);
   const [auditFlags, setAuditFlags] = useState<Array<{ id: number; source_url: string; source_page_title: string; severity: string; issue_summary: string; details: string; status: string }>>([]);
   const [auditLogs, setAuditLogs] = useState<Array<{ id: number; action: string; entity_type: string; entity_id?: number; created_at: string; user?: { name: string; role: string } }>>([]);
   const [coupons, setCoupons] = useState<Array<{ id: number; code: string; title: string; discount_type: string; discount_value: number; valid_until: string; is_active: boolean }>>([]);
@@ -417,7 +417,7 @@ export default function AdminDashboardPage() {
                           Confirm Supplier
                         </button>
                       )}
-                      <a href={`/checkout/${b.booking_ref}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#167BB8] hover:underline">
+                      <a href={`/checkout/${b.booking_ref}#token=${b.access_token}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#167BB8] hover:underline">
                         Checkout Page
                       </a>
                     </td>

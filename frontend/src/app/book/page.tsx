@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, ShieldCheck, Info } from "lucide-react";
 import { apiFetch, formatINR } from "@/lib/api";
 import { trackEvent } from "@/lib/analytics";
+import { rememberBookingToken } from "@/lib/bookingAccess";
 import type { TravelPackage } from "@/lib/types";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -100,7 +101,7 @@ function BookFlowInner() {
         age: Number(t.age || 30),
       }));
 
-      const res = await apiFetch<{ booking: { booking_ref: string } }>("/bookings", {
+      const res = await apiFetch<{ booking: { booking_ref: string; access_token: string } }>("/bookings", {
         method: "POST",
         body: JSON.stringify({
           package_id: pkg.id,
@@ -127,6 +128,7 @@ function BookFlowInner() {
         }),
       });
       trackEvent("booking_request", { booking_ref: res.booking.booking_ref, package_id: pkg.id });
+      rememberBookingToken(res.booking.booking_ref, res.booking.access_token);
       router.push(`/checkout/${res.booking.booking_ref}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create booking.");
@@ -287,7 +289,7 @@ function BookFlowInner() {
         </div>
 
         {/* Right Price Breakdown Sidebar */}
-        <aside className="jt-card p-6 sticky top-24 space-y-4">
+        <aside className="jt-card p-6 sticky top-24 md:top-[140px] space-y-4">
           <h3 className="text-lg font-bold text-[#102A43]">{pkg.title}</h3>
           <div className="text-xs text-[#64748B] space-y-1 pb-3 border-b border-[#E2E8F0]">
             <div>Departure City: <strong>{departureCity}</strong></div>

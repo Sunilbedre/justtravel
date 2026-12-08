@@ -368,7 +368,7 @@ class AdminController extends Controller
             'reference_code' => $quotation->reference_code,
             'customer_email' => $quotation->customer_email,
             'total_amount' => $quotation->total_amount,
-            'share_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/') . '/quotations/' . $quotation->access_token,
+            'share_url' => rtrim((string) config('app.frontend_url'), '/') . '/quotations/' . $quotation->access_token,
         ], 'qtn:' . $quotation->reference_code);
 
         return response()->json(['quotation' => $quotation->load('versions')], 201);
@@ -440,7 +440,10 @@ class AdminController extends Controller
     // --- Bookings, Payment Links & Refunds ---
     public function bookingsIndex(): JsonResponse
     {
-        return response()->json(['bookings' => Booking::with(['package:id,title,slug', 'departure', 'payments', 'refunds'])->latest()->paginate(25)]);
+        $bookings = Booking::with(['package:id,title,slug', 'departure', 'payments', 'refunds'])->latest()->paginate(25);
+        $bookings->getCollection()->each->makeVisible('access_token'); // staff need it to open the customer's checkout page
+
+        return response()->json(['bookings' => $bookings]);
     }
 
     public function bookingConfirmSupplier(Request $request, int $id): JsonResponse
@@ -475,7 +478,7 @@ class AdminController extends Controller
 
         return response()->json([
             'payment' => $payment,
-            'payment_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/') . '/checkout/' . $booking->booking_ref . '?link=' . $token,
+            'payment_url' => rtrim((string) config('app.frontend_url'), '/') . '/checkout/' . $booking->booking_ref . '?link=' . $token . '#token=' . $booking->access_token,
         ], 201);
     }
 

@@ -20,6 +20,17 @@ php artisan migrate --force
 php artisan db:seed --force
 ```
 
+`db:seed` only creates staff accounts that are missing. It never changes an existing one. New accounts get `SEED_STAFF_PASSWORD`, or a random password if that is blank. Set a staff password with (you are prompted for it):
+```bash
+php artisan justtravel:staff-password admin@just-travel.in
+```
+
+## Security Checklist
+- Set `APP_ENV=production`, `APP_DEBUG=false` and keep `OTP_EXPOSE_IN_RESPONSE=false`.
+- Customer login codes are **not yet delivered** by email or SMS, so customer sign-in will not work until delivery is built.
+- Upgrading a server that was seeded earlier: run `php artisan migrate --force`, then change **every** staff password. The old shared password remains in Git history.
+- Checkout links shared before booking tokens were introduced no longer open. Customers need a new payment link.
+
 ## Background Workers & Scheduled Housekeeping
 Run Laravel queue workers and schedule the 15-minute inventory hold expiration & webhook retry command:
 ```bash

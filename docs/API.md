@@ -23,6 +23,9 @@ Base URL: `http://127.0.0.1:8000/api/v1`
 
 ## 3. Booking Engine, Razorpay Checkout & Cancellations
 - `POST /bookings` — Supports `instant`, `request`, and `custom` modes. Acquires atomic transactional seat hold for group departures, stores immutable `pricing_snapshot`, encrypts traveller passport numbers, and issues `JT-YYYY-NNNNN`.
+
+**Booking access:** every `/bookings/{bookingRef}…` endpoint below requires the header `X-Booking-Token`. The token is returned by `POST /bookings`, quotation acceptance, the customer dashboard and the staff bookings list. A missing or wrong token returns `404`. Payment signatures are rejected unless the matching Razorpay secret is configured.
+
 - `GET /bookings/{bookingRef}` — Retrieves booking details and payment status.
 - `POST /bookings/{bookingRef}/payment-order` — Creates a Razorpay order (`deposit`, `balance`, `full`). Rejects `pending_confirmation` request-to-book bookings until supplier confirmation.
 - `POST /bookings/{bookingRef}/verify-payment` — Verifies Razorpay HMAC-SHA256 signature server-side, idempotently captures payment, updates balances, and converts inventory holds to confirmed seats.
